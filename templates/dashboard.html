@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESG Supply Chain Intelligence Platform</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .chart-container {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .alert-item {
+            border-left: 4px solid #dc3545;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #f8f9fa;
+        }
+        .header-section {
+            background: linear-gradient(135deg, #2C3E50 0%, #34495E 100%);
+            color: white;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        .metric-value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+        .metric-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="header-section">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1><i class="fas fa-leaf"></i> ESG Supply Chain Intelligence Platform</h1>
+                    <p class="mb-0">Real-time ESG monitoring and compliance tracking powered by AI</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <span id="lastUpdated" class="badge bg-success">Loading...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-fluid">
+        <!-- Overview Metrics -->
+        <div class="row mb-4">
+            <div class="col-md-2">
+                <div class="metric-card text-center">
+                    <div class="metric-value" id="totalSuppliers">-</div>
+                    <div class="metric-label">Total Suppliers</div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="metric-card text-center">
+                    <div class="metric-value" id="avgEsgScore">-</div>
+                    <div class="metric-label">Avg ESG Score</div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="metric-card text-center">
+                    <div class="metric-value" id="complianceRate">-</div>
+                    <div class="metric-label">Compliance Rate</div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="metric-card text-center">
+                    <div class="metric-value" id="highRiskCount">-</div>
+                    <div class="metric-label">High Risk Suppliers</div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="metric-card text-center">
+                    <div class="metric-value" id="nonCompliantCount">-</div>
+                    <div class="metric-label">Non-Compliant</div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="metric-card text-center">
+                    <div class="metric-value" id="carbonFootprint">-</div>
+                    <div class="metric-label">Total Carbon (t CO2)</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row 1 -->
+        <div class="row">
+            <div class="col-md-8">
+                <div class="chart-container">
+                    <h5><i class="fas fa-chart-line"></i> ESG Score Trends</h5>
+                    <div id="esgTrendsChart"></div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="chart-container">
+                    <h5><i class="fas fa-chart-pie"></i> Risk Distribution</h5>
+                    <div id="riskDistributionChart"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row 2 -->
+        <div class="row">
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h5><i class="fas fa-industry"></i> Industry ESG Performance</h5>
+                    <div id="industryPerformanceChart"></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h5><i class="fas fa-smog"></i> Carbon Footprint Trends</h5>
+                    <div id="carbonTrendsChart"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Compliance Alerts -->
+        <div class="row">
+            <div class="col-12">
+                <div class="chart-container">
+                    <h5><i class="fas fa-exclamation-triangle"></i> Recent Compliance Alerts</h5>
+                    <div id="complianceAlerts">
+                        <div class="text-center">
+                            <i class="fas fa-spinner fa-spin"></i> Loading alerts...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center py-4 mt-5" style="background-color: #f8f9fa;">
+        <p class="mb-0">ESG Supply Chain Intelligence Platform - Powered by Fivetran, Google Cloud, and Vertex AI</p>
+    </footer>
+
+    <script>
+        // Dashboard JavaScript functionality
+        class ESGDashboard {
+            constructor() {
+                this.init();
+                this.loadData();
+                // Refresh data every 5 minutes
+                setInterval(() => this.loadData(), 300000);
+            }
+
+            init() {
+                $('#lastUpdated').text(`Last Updated: ${new Date().toLocaleString()}`);
+            }
+
+            async loadData() {
+                try {
+                    await Promise.all([
+                        this.loadOverviewData(),
+                        this.loadESGTrends(),
+                        this.loadRiskDistribution(),
+                        this.loadIndustryPerformance(),
+                        this.loadCarbonTrends(),
+                        this.loadComplianceAlerts()
+                    ]);
+                    $('#lastUpdated').text(`Last Updated: ${new Date().toLocaleString()}`);
+                } catch (error) {
+                    console.error('Error loading dashboard data:', error);
+                    this.showError('Failed to load dashboard data');
+                }
+            }
+
+            async loadOverviewData() {
+                try {
+                    const response = await fetch('/api/overview');
+                    const data = await response.json();
+
+                    $('#totalSuppliers').text(data.total_suppliers || 0);
+                    $('#avgEsgScore').text(data.avg_esg_score || 0);
+                    $('#complianceRate').text(`${data.compliance_rate || 0}%`);
+                    $('#highRiskCount').text(data.high_risk_count || 0);
+                    $('#nonCompliantCount').text(data.non_compliant_count || 0);
+                    $('#carbonFootprint').text((data.total_carbon_footprint || 0).toLocaleString());
+                } catch (error) {
+                    console.error('Error loading overview data:', error);
+                }
+            }
+
+            async loadESGTrends() {
+                try {
+                    const response = await fetch('/api/esg_trends');
+                    const chartData = await response.json();
+                    Plotly.newPlot('esgTrendsChart', chartData.data, chartData.layout, {responsive: true});
+                } catch (error) {
+                    console.error('Error loading ESG trends:', error);
+                    $('#esgTrendsChart').html('<p class="text-muted">Error loading chart</p>');
+                }
+            }
+
+            async loadRiskDistribution() {
+                try {
+                    const response = await fetch('/api/risk_distribution');
+                    const chartData = await response.json();
+                    Plotly.newPlot('riskDistributionChart', chartData.data, chartData.layout, {responsive: true});
+                } catch (error) {
+                    console.error('Error loading risk distribution:', error);
+                    $('#riskDistributionChart').html('<p class="text-muted">Error loading chart</p>');
+                }
+            }
+
+            async loadIndustryPerformance() {
+                try {
+                    const response = await fetch('/api/industry_performance');
+                    const chartData = await response.json();
+                    Plotly.newPlot('industryPerformanceChart', chartData.data, chartData.layout, {responsive: true});
+                } catch (error) {
+                    console.error('Error loading industry performance:', error);
+                    $('#industryPerformanceChart').html('<p class="text-muted">Error loading chart</p>');
+                }
+            }
+
+            async loadCarbonTrends() {
+                try {
+                    const response = await fetch('/api/carbon_footprint_trends');
+                    const chartData = await response.json();
+                    Plotly.newPlot('carbonTrendsChart', chartData.data, chartData.layout, {responsive: true});
+                } catch (error) {
+                    console.error('Error loading carbon trends:', error);
+                    $('#carbonTrendsChart').html('<p class="text-muted">Error loading chart</p>');
+                }
+            }
+
+            async loadComplianceAlerts() {
+                try {
+                    const response = await fetch('/api/compliance_alerts');
+                    const alerts = await response.json();
+
+                    const alertsHtml = alerts.map(alert => `
+                        <div class="alert-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 class="mb-1">${alert.supplier_name}</h6>
+                                    <p class="mb-1"><strong>Risk:</strong> ${alert.risk_level} | <strong>Compliance:</strong> ${alert.compliance_status}</p>
+                                    <small class="text-muted">${alert.industry_sector} - ${alert.country} | ESG Score: ${alert.esg_score}</small>
+                                </div>
+                                <small class="text-muted">${alert.extracted_at}</small>
+                            </div>
+                        </div>
+                    `).join('');
+
+                    $('#complianceAlerts').html(alerts.length > 0 ? alertsHtml : '<p class="text-muted">No recent alerts</p>');
+                } catch (error) {
+                    console.error('Error loading compliance alerts:', error);
+                    $('#complianceAlerts').html('<p class="text-muted">Error loading alerts</p>');
+                }
+            }
+
+            showError(message) {
+                const alertHtml = `
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        <i class="fas fa-exclamation-circle"></i> ${message}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                `;
+                $('body').prepend(alertHtml);
+            }
+        }
+
+        // Initialize dashboard when page loads
+        $(document).ready(function() {
+            new ESGDashboard();
+        });
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
