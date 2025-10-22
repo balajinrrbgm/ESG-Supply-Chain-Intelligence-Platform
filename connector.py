@@ -226,11 +226,11 @@ class ESGSupplyChainConnector:
             if state and 'last_sync_timestamp' in state:
                 # Incremental sync from last successful sync
                 start_date = datetime.fromisoformat(state['last_sync_timestamp'])
-                log.info(f"Performing incremental sync from {start_date}")
+                logger.info(f"Performing incremental sync from {start_date}")
             else:
                 # Initial full sync - last 90 days
                 start_date = end_date - timedelta(days=90)
-                log.info("Performing initial full sync")
+                logger.info("Performing initial full sync")
 
             params = {
                 'start_date': start_date.isoformat(),
@@ -273,13 +273,13 @@ class ESGSupplyChainConnector:
                 if self._validate_record(record, required_fields):
                     transformed_data.append(record)
                 else:
-                    log.warning(f"Skipping invalid record: {record.get('supplier_name', 'UNKNOWN')}")
+                    logger.warning(f"Skipping invalid record: {record.get('supplier_name', 'UNKNOWN')}")
 
-            log.info(f"Successfully extracted {len(transformed_data)} supply chain records")
+            logger.info(f"Successfully extracted {len(transformed_data)} supply chain records")
             return transformed_data
 
         except Exception as e:
-            log.error(f"Error extracting supply chain data: {str(e)}")
+            logger.error(f"Error extracting supply chain data: {str(e)}")
             raise
 
     def extract_esg_ratings_data(self, source: ESGDataSource, state: Dict[str, Any] = None) -> List[Dict[str, Any]]:
@@ -325,11 +325,11 @@ class ESGSupplyChainConnector:
                 if self._validate_record(record, ['company_name']):
                     transformed_data.append(record)
 
-            log.info(f"Successfully extracted {len(transformed_data)} ESG rating records")
+            logger.info(f"Successfully extracted {len(transformed_data)} ESG rating records")
             return transformed_data
 
         except Exception as e:
-            log.error(f"Error extracting ESG ratings: {str(e)}")
+            logger.error(f"Error extracting ESG ratings: {str(e)}")
             raise
 
     def extract_carbon_data(self, source: ESGDataSource, state: Dict[str, Any] = None) -> List[Dict[str, Any]]:
@@ -374,11 +374,11 @@ class ESGSupplyChainConnector:
                 if self._validate_record(record, ['company_id']):
                     transformed_data.append(record)
 
-            log.info(f"Successfully extracted {len(transformed_data)} carbon emission records")
+            logger.info(f"Successfully extracted {len(transformed_data)} carbon emission records")
             return transformed_data
 
         except Exception as e:
-            log.error(f"Error extracting carbon data: {str(e)}")
+            logger.error(f"Error extracting carbon data: {str(e)}")
             raise
 
 # Fivetran Connector SDK Implementation
@@ -449,7 +449,7 @@ def schema(configuration: dict) -> List[dict]:
     ]
 
 
-def update(configuration: dict, state: dict) -> Iterator[op.Operation]:
+def update(configuration: dict, state: dict):
     """
     Main function called by Fivetran to sync data
     Implements incremental sync with state management
@@ -461,7 +461,7 @@ def update(configuration: dict, state: dict) -> Iterator[op.Operation]:
     Yields:
         Fivetran operations (upsert, delete, checkpoint)
     """
-    log.info("Starting ESG Supply Chain data sync")
+    logger.info("Starting ESG Supply Chain data sync")
     
     # Initialize the ESG connector
     esg_connector = ESGSupplyChainConnector(configuration)
@@ -477,7 +477,7 @@ def update(configuration: dict, state: dict) -> Iterator[op.Operation]:
     try:
         # Extract and load data from each source
         for source in esg_connector.api_sources:
-            log.info(f"Processing data source: {source.name} ({source.data_type})")
+            logger.info(f"Processing data source: {source.name} ({source.data_type})")
             
             try:
                 if source.data_type == DataSourceType.SUPPLY_CHAIN.value:
@@ -507,7 +507,7 @@ def update(configuration: dict, state: dict) -> Iterator[op.Operation]:
                 
             except Exception as source_error:
                 sync_stats['errors'] += 1
-                log.error(f"Error processing source {source.name}: {str(source_error)}")
+                logger.error(f"Error processing source {source.name}: {str(source_error)}")
                 # Continue with other sources even if one fails
                 continue
 
@@ -525,11 +525,11 @@ def update(configuration: dict, state: dict) -> Iterator[op.Operation]:
 
         yield op.checkpoint(state=final_state)
         
-        log.info(f"✅ ESG data sync completed successfully!")
-        log.info(f"📊 Statistics: {sync_stats}")
+        logger.info(f"✅ ESG data sync completed successfully!")
+        logger.info(f"📊 Statistics: {sync_stats}")
 
     except Exception as e:
-        log.error(f"❌ Critical error during sync: {str(e)}")
+        logger.error(f"❌ Critical error during sync: {str(e)}")
         # Update state with error information
         error_state = {
             'last_sync_timestamp': datetime.now().isoformat(),

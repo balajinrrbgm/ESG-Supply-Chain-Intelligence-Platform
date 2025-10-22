@@ -1,0 +1,53 @@
+# Ignore Python cache and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# Ignore local logs and data
+logs/
+*.log
+*.json
+*.csv
+
+# Ignore IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Ignore test files
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Ignore OS files
+.DS_Store
+Thumbs.db
+
+# Ignore git
+.git/
+.gitignore
+
+# Ignore deployment files
+deployment_info.json
+business_value_analysis.json
+app.yaml
+
+# Ignore documentation (not needed in container)
+*.md
+docs/
+
+# Keep only essential files for running
+!requirements.txt
+!dashboard.py
+!monitoring.py
+!business_value_calculator.py
+!templates/
+!Dockerfile

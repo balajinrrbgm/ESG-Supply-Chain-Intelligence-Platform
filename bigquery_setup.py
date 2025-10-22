@@ -18,6 +18,20 @@ class BigQuerySetup:
         self.dataset_name = dataset_name
         self.client = bigquery.Client(project=project_id)
         self.logger = logging.getLogger(__name__)
+    
+    def _safe_create(self, create_func, resource_type, *args, **kwargs):
+        """Safely create a BigQuery resource, skipping if it already exists"""
+        try:
+            result = create_func(*args, **kwargs)
+            self.logger.info(f"Created {resource_type}")
+            return result
+        except Exception as e:
+            if "Already Exists" in str(e) or "already exists" in str(e):
+                self.logger.info(f"{resource_type} already exists - skipping")
+                return None
+            else:
+                self.logger.error(f"Error creating {resource_type}: {e}")
+                raise
 
     def create_dataset(self):
         """Create the main dataset"""
@@ -29,15 +43,12 @@ class BigQuerySetup:
         dataset.location = "US"
         dataset.description = "ESG Supply Chain Intelligence Platform - Main Dataset"
 
-        try:
-            dataset = self.client.create_dataset(dataset, timeout=30)
-            self.logger.info(f"Created dataset {dataset.dataset_id}")
-        except Exception as e:
-            if "already exists" in str(e):
-                self.logger.info(f"Dataset {dataset_id} already exists")
-            else:
-                self.logger.error(f"Error creating dataset: {e}")
-                raise
+        self._safe_create(
+            self.client.create_dataset,
+            f"Dataset {dataset_id}",
+            dataset,
+            timeout=30
+        )
 
     def create_supply_chain_table(self):
         """Create supply chain data table"""
@@ -72,15 +83,12 @@ class BigQuerySetup:
         # Set up clustering
         table.clustering_fields = ["country", "industry_sector", "risk_level"]
 
-        try:
-            table = self.client.create_table(table, timeout=30)
-            self.logger.info(f"Created table {table.table_id}")
-        except Exception as e:
-            if "already exists" in str(e):
-                self.logger.info(f"Table {table_id} already exists")
-            else:
-                self.logger.error(f"Error creating supply_chain_data table: {e}")
-                raise
+        self._safe_create(
+            self.client.create_table,
+            f"Table {table_id}",
+            table,
+            timeout=30
+        )
 
     def create_esg_ratings_table(self):
         """Create ESG ratings table"""
@@ -114,15 +122,7 @@ class BigQuerySetup:
 
         table.clustering_fields = ["industry", "rating_agency"]
 
-        try:
-            table = self.client.create_table(table, timeout=30)
-            self.logger.info(f"Created table {table.table_id}")
-        except Exception as e:
-            if "already exists" in str(e):
-                self.logger.info(f"Table {table_id} already exists")
-            else:
-                self.logger.error(f"Error creating esg_ratings table: {e}")
-                raise
+        self._safe_create(self.client.create_table, f"Table {table_id}", table, timeout=30)
 
     def create_carbon_emissions_table(self):
         """Create carbon emissions table"""
@@ -155,15 +155,7 @@ class BigQuerySetup:
 
         table.clustering_fields = ["country", "facility_type", "verification_status"]
 
-        try:
-            table = self.client.create_table(table, timeout=30)
-            self.logger.info(f"Created table {table.table_id}")
-        except Exception as e:
-            if "already exists" in str(e):
-                self.logger.info(f"Table {table_id} already exists")
-            else:
-                self.logger.error(f"Error creating carbon_emissions table: {e}")
-                raise
+        self._safe_create(self.client.create_table, f"Table {table_id}", table, timeout=30)
 
     def create_compliance_alerts_table(self):
         """Create compliance alerts table"""
@@ -195,15 +187,7 @@ class BigQuerySetup:
 
         table.clustering_fields = ["alert_type", "alert_severity", "status"]
 
-        try:
-            table = self.client.create_table(table, timeout=30)
-            self.logger.info(f"Created table {table.table_id}")
-        except Exception as e:
-            if "already exists" in str(e):
-                self.logger.info(f"Table {table_id} already exists")
-            else:
-                self.logger.error(f"Error creating compliance_alerts table: {e}")
-                raise
+        self._safe_create(self.client.create_table, f"Table {table_id}", table, timeout=30)
 
     def create_views(self):
         """Create useful views for analytics"""
@@ -241,17 +225,25 @@ class BigQuerySetup:
         # Industry Benchmark View
         industry_benchmark_view = f"""
         CREATE OR REPLACE VIEW `{self.project_id}.{self.dataset_name}.industry_benchmark_view` AS
+        WITH industry_stats AS (
+          SELECT 
+            industry_sector,
+            esg_score,
+            carbon_footprint,
+            compliance_status
+          FROM `{self.project_id}.{self.dataset_name}.supply_chain_data`
+          WHERE DATE(extracted_at) >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
+            AND industry_sector IS NOT NULL
+        )
         SELECT 
           industry_sector,
           COUNT(*) as supplier_count,
           AVG(esg_score) as avg_esg_score,
-          PERCENTILE_CONT(esg_score, 0.5) OVER(PARTITION BY industry_sector) as median_esg_score,
+          APPROX_QUANTILES(esg_score, 100)[OFFSET(50)] as median_esg_score,
           AVG(carbon_footprint) as avg_carbon_footprint,
           COUNT(CASE WHEN compliance_status = 'NON_COMPLIANT' THEN 1 END) as non_compliant_count,
           ROUND(COUNT(CASE WHEN compliance_status = 'NON_COMPLIANT' THEN 1 END) / COUNT(*) * 100, 2) as non_compliance_rate
-        FROM `{self.project_id}.{self.dataset_name}.supply_chain_data`
-        WHERE DATE(extracted_at) >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
-          AND industry_sector IS NOT NULL
+        FROM industry_stats
         GROUP BY industry_sector
         HAVING supplier_count >= 5
         ORDER BY avg_esg_score DESC
@@ -300,10 +292,11 @@ def main():
     setup = BigQuerySetup(project_id)
     setup.setup_all()
 
-    print("✅ BigQuery setup completed successfully!")
-    print(f"📊 Dataset: {project_id}.esg_supply_chain_data")
-    print("🏗️ Created tables: supply_chain_data, esg_ratings, carbon_emissions, compliance_alerts")
-    print("👁️ Created views: esg_summary_view, industry_benchmark_view")
+    print("[SUCCESS] BigQuery setup completed successfully!")
+    print(f"[OK] Dataset: {project_id}.esg_supply_chain_data")
+    print("[OK] Created tables: supply_chain_data, esg_ratings, carbon_emissions, compliance_alerts")
+    print("[OK] Created views: esg_summary_view, industry_benchmark_view")
 
 if __name__ == "__main__":
     main()
+

@@ -33,13 +33,13 @@ class ESGDashboard:
         query = f"""
         WITH current_stats AS (
           SELECT 
-            COUNT(*) as total_suppliers,
+            COUNT(DISTINCT supplier_id) as total_suppliers,
             AVG(esg_score) as avg_esg_score,
             SUM(carbon_footprint) as total_carbon_footprint,
             COUNT(CASE WHEN compliance_status = 'NON_COMPLIANT' THEN 1 END) as non_compliant_count,
-            COUNT(CASE WHEN risk_level = 'HIGH_RISK' THEN 1 END) as high_risk_count
+            COUNT(CASE WHEN risk_level = 'HIGH_RISK' THEN 1 END) as high_risk_count,
+            COUNT(*) as total_records
           FROM `{self.project_id}.esg_supply_chain_data.supply_chain_data`
-          WHERE DATE(extracted_at) = CURRENT_DATE()
         )
         SELECT * FROM current_stats
         """
@@ -49,11 +49,12 @@ class ESGDashboard:
             row = result[0]
             return {
                 'total_suppliers': row.total_suppliers,
+                'total_records': row.total_records,
                 'avg_esg_score': round(row.avg_esg_score or 0, 2),
                 'total_carbon_footprint': round(row.total_carbon_footprint or 0, 2),
                 'non_compliant_count': row.non_compliant_count,
                 'high_risk_count': row.high_risk_count,
-                'compliance_rate': round((row.total_suppliers - row.non_compliant_count) / row.total_suppliers * 100, 2) if row.total_suppliers else 0
+                'compliance_rate': round((row.total_records - row.non_compliant_count) / row.total_records * 100, 2) if row.total_records else 0
             }
         return {}
 
@@ -62,18 +63,18 @@ class ESGDashboard:
 
         query = f"""
         SELECT 
-          DATE(extracted_at) as date,
-          AVG(esg_score) as avg_esg_score,
-          AVG(environmental_score) as avg_env_score,
-          AVG(social_score) as avg_social_score,
-          AVG(governance_score) as avg_gov_score,
-          SUM(carbon_footprint) as daily_carbon_footprint
+          DATE(sc.extracted_at) as date,
+          AVG(sc.esg_score) as avg_esg_score,
+          AVG(er.environmental_score) as avg_env_score,
+          AVG(er.social_score) as avg_social_score,
+          AVG(er.governance_score) as avg_gov_score,
+          SUM(sc.carbon_footprint) as daily_carbon_footprint
         FROM `{self.project_id}.esg_supply_chain_data.supply_chain_data` sc
         LEFT JOIN `{self.project_id}.esg_supply_chain_data.esg_ratings` er
           ON sc.supplier_name = er.company_name
-        WHERE DATE(sc.extracted_at) >= DATE_SUB(CURRENT_DATE(), INTERVAL {days} DAY)
-        GROUP BY DATE(extracted_at)
-        ORDER BY date
+        GROUP BY DATE(sc.extracted_at)
+        ORDER BY date DESC
+        LIMIT {days}
         """
 
         return self.bq_client.query(query).to_dataframe()
@@ -87,7 +88,6 @@ class ESGDashboard:
           COUNT(*) as count,
           AVG(esg_score) as avg_score
         FROM `{self.project_id}.esg_supply_chain_data.supply_chain_data`
-        WHERE DATE(extracted_at) = CURRENT_DATE()
         GROUP BY risk_level
         ORDER BY avg_score DESC
         """
@@ -100,15 +100,13 @@ class ESGDashboard:
         query = f"""
         SELECT 
           industry_sector,
-          COUNT(*) as supplier_count,
+          COUNT(DISTINCT supplier_id) as supplier_count,
           AVG(esg_score) as avg_esg_score,
           SUM(carbon_footprint) as total_carbon,
           COUNT(CASE WHEN compliance_status = 'NON_COMPLIANT' THEN 1 END) as non_compliant
         FROM `{self.project_id}.esg_supply_chain_data.supply_chain_data`
-        WHERE DATE(extracted_at) = CURRENT_DATE()
-          AND industry_sector IS NOT NULL
+        WHERE industry_sector IS NOT NULL
         GROUP BY industry_sector
-        HAVING supplier_count >= 5  -- Only show industries with sufficient data
         ORDER BY avg_esg_score DESC
         """
 
@@ -133,7 +131,6 @@ class ESGDashboard:
           OR risk_level = 'HIGH_RISK'
           OR esg_score < 40
         )
-        AND DATE(extracted_at) >= DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY)
         ORDER BY extracted_at DESC
         LIMIT 50
         """
@@ -141,7 +138,7 @@ class ESGDashboard:
         return self.bq_client.query(query).to_dataframe()
 
 # Initialize dashboard
-dashboard = ESGDashboard(os.getenv('GOOGLE_CLOUD_PROJECT_ID', 'your-project-id'))
+dashboard = ESGDashboard(os.getenv('GOOGLE_CLOUD_PROJECT_ID', 'bnhack'))
 
 @app.route('/')
 def index():
@@ -164,36 +161,39 @@ def api_esg_trends():
         days = request.args.get('days', 30, type=int)
         df = dashboard.get_esg_trends_data(days)
 
+        # Convert dates to strings for JSON serialization
+        df['date'] = df['date'].astype(str)
+
         # Create Plotly chart
         fig = go.Figure()
 
         fig.add_trace(go.Scatter(
-            x=df['date'],
-            y=df['avg_esg_score'],
+            x=df['date'].tolist(),
+            y=df['avg_esg_score'].fillna(0).tolist(),
             mode='lines+markers',
             name='Overall ESG Score',
             line=dict(color='#1f77b4', width=3)
         ))
 
         fig.add_trace(go.Scatter(
-            x=df['date'],
-            y=df['avg_env_score'],
+            x=df['date'].tolist(),
+            y=df['avg_env_score'].fillna(0).tolist(),
             mode='lines',
             name='Environmental Score',
             line=dict(color='#2ca02c')
         ))
 
         fig.add_trace(go.Scatter(
-            x=df['date'],
-            y=df['avg_social_score'],
+            x=df['date'].tolist(),
+            y=df['avg_social_score'].fillna(0).tolist(),
             mode='lines',
             name='Social Score',
             line=dict(color='#ff7f0e')
         ))
 
         fig.add_trace(go.Scatter(
-            x=df['date'],
-            y=df['avg_gov_score'],
+            x=df['date'].tolist(),
+            y=df['avg_gov_score'].fillna(0).tolist(),
             mode='lines',
             name='Governance Score',
             line=dict(color='#d62728')
@@ -204,10 +204,17 @@ def api_esg_trends():
             xaxis_title='Date',
             yaxis_title='ESG Score',
             hovermode='x unified',
-            template='plotly_white'
+            template='plotly_white',
+            height=400
         )
 
-        return jsonify(fig.to_dict())
+        # Use to_json() for proper serialization
+        import json
+        return app.response_class(
+            response=fig.to_json(),
+            status=200,
+            mimetype='application/json'
+        )
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -218,10 +225,11 @@ def api_risk_distribution():
     try:
         df = dashboard.get_supplier_risk_distribution()
 
+        # Convert to lists for JSON serialization
         fig = px.pie(
             df,
-            values='count',
-            names='risk_level',
+            values=df['count'].tolist(),
+            names=df['risk_level'].tolist(),
             title='Supplier Risk Level Distribution',
             color_discrete_map={
                 'LOW_RISK': '#2ca02c',
@@ -231,9 +239,13 @@ def api_risk_distribution():
         )
 
         fig.update_traces(textposition='inside', textinfo='percent+label')
-        fig.update_layout(template='plotly_white')
+        fig.update_layout(template='plotly_white', height=400)
 
-        return jsonify(fig.to_dict())
+        return app.response_class(
+            response=fig.to_json(),
+            status=200,
+            mimetype='application/json'
+        )
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -244,12 +256,13 @@ def api_industry_performance():
     try:
         df = dashboard.get_industry_esg_performance()
 
+        # Convert to lists for JSON serialization
         fig = px.bar(
             df,
-            x='industry_sector',
-            y='avg_esg_score',
+            x=df['industry_sector'].tolist(),
+            y=df['avg_esg_score'].tolist(),
             title='ESG Performance by Industry Sector',
-            color='avg_esg_score',
+            color=df['avg_esg_score'].tolist(),
             color_continuous_scale='RdYlGn'
         )
 
@@ -257,10 +270,18 @@ def api_industry_performance():
             xaxis_title='Industry Sector',
             yaxis_title='Average ESG Score',
             xaxis_tickangle=-45,
-            template='plotly_white'
+            template='plotly_white',
+            height=400
         )
 
-        return jsonify(fig.to_dict())
+        return app.response_class(
+            response=fig.to_json(),
+            status=200,
+            mimetype='application/json'
+        )
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -290,14 +311,17 @@ def api_carbon_trends():
     try:
         df = dashboard.get_esg_trends_data(90)  # 3 months of data
 
+        # Convert dates to strings for JSON serialization
+        df['date'] = df['date'].astype(str)
+
         fig = go.Figure()
 
         fig.add_trace(go.Scatter(
-            x=df['date'],
-            y=df['daily_carbon_footprint'],
+            x=df['date'].tolist(),
+            y=df['daily_carbon_footprint'].fillna(0).tolist(),
             mode='lines+markers',
             name='Daily Carbon Footprint',
-            fill='tonexty',
+            fill='tozeroy',
             line=dict(color='#8B4513', width=2)
         ))
 
@@ -305,10 +329,15 @@ def api_carbon_trends():
             title='Carbon Footprint Trends (Tons CO2 equivalent)',
             xaxis_title='Date',
             yaxis_title='Carbon Footprint (Tons CO2)',
-            template='plotly_white'
+            template='plotly_white',
+            height=400
         )
 
-        return jsonify(fig.to_dict())
+        return app.response_class(
+            response=fig.to_json(),
+            status=200,
+            mimetype='application/json'
+        )
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500

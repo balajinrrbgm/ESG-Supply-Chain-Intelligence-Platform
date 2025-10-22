@@ -86,7 +86,7 @@ class ESGRiskMLPipeline:
           LEFT JOIN `{self.project_id}.esg_supply_chain_data.carbon_emissions` ce
             ON sc.supplier_id = ce.company_id
           WHERE 
-            sc.extracted_at >= DATE_SUB(CURRENT_DATE(), INTERVAL 1 YEAR)
+            DATE(sc.extracted_at) >= DATE_SUB(CURRENT_DATE(), INTERVAL 1 YEAR)
             AND sc.esg_score IS NOT NULL
             AND er.overall_esg_score IS NOT NULL
         )
@@ -221,8 +221,10 @@ class ESGRiskMLPipeline:
     def deploy_model_to_vertex_ai(self, model_pipeline: Pipeline, model_name: str) -> str:
         """Deploy trained model to Vertex AI Model Registry"""
 
-        # Save model locally
-        model_path = f"/tmp/{model_name}.joblib"
+        # Save model locally (use temp directory that works on all platforms)
+        import tempfile
+        temp_dir = tempfile.gettempdir()
+        model_path = os.path.join(temp_dir, f"{model_name}.joblib")
         joblib.dump(model_pipeline, model_path)
 
         # Create model artifact
@@ -315,7 +317,7 @@ def main():
     """Main function to run the ML pipeline"""
 
     # Configuration
-    project_id = os.getenv("GOOGLE_CLOUD_PROJECT_ID", "your-project-id")
+    project_id = os.getenv("GOOGLE_CLOUD_PROJECT_ID", "bnhack")
     location = os.getenv("VERTEX_AI_MODEL_LOCATION", "us-central1")
 
     # Initialize and run pipeline

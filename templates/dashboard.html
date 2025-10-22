@@ -203,44 +203,49 @@
             async loadESGTrends() {
                 try {
                     const response = await fetch('/api/esg_trends');
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
                     const chartData = await response.json();
+                    // Plotly.newPlot expects the full figure object from to_json()
                     Plotly.newPlot('esgTrendsChart', chartData.data, chartData.layout, {responsive: true});
                 } catch (error) {
                     console.error('Error loading ESG trends:', error);
-                    $('#esgTrendsChart').html('<p class="text-muted">Error loading chart</p>');
+                    $('#esgTrendsChart').html('<p class="text-danger"><i class="fas fa-exclamation-circle"></i> Error loading chart. Please refresh the page.</p>');
                 }
             }
 
             async loadRiskDistribution() {
                 try {
                     const response = await fetch('/api/risk_distribution');
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
                     const chartData = await response.json();
                     Plotly.newPlot('riskDistributionChart', chartData.data, chartData.layout, {responsive: true});
                 } catch (error) {
                     console.error('Error loading risk distribution:', error);
-                    $('#riskDistributionChart').html('<p class="text-muted">Error loading chart</p>');
+                    $('#riskDistributionChart').html('<p class="text-danger"><i class="fas fa-exclamation-circle"></i> Error loading chart. Please refresh the page.</p>');
                 }
             }
 
             async loadIndustryPerformance() {
                 try {
                     const response = await fetch('/api/industry_performance');
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
                     const chartData = await response.json();
                     Plotly.newPlot('industryPerformanceChart', chartData.data, chartData.layout, {responsive: true});
                 } catch (error) {
                     console.error('Error loading industry performance:', error);
-                    $('#industryPerformanceChart').html('<p class="text-muted">Error loading chart</p>');
+                    $('#industryPerformanceChart').html('<p class="text-danger"><i class="fas fa-exclamation-circle"></i> Error loading chart. Please refresh the page.</p>');
                 }
             }
 
             async loadCarbonTrends() {
                 try {
                     const response = await fetch('/api/carbon_footprint_trends');
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
                     const chartData = await response.json();
                     Plotly.newPlot('carbonTrendsChart', chartData.data, chartData.layout, {responsive: true});
                 } catch (error) {
                     console.error('Error loading carbon trends:', error);
-                    $('#carbonTrendsChart').html('<p class="text-muted">Error loading chart</p>');
+                    $('#carbonTrendsChart').html('<p class="text-danger"><i class="fas fa-exclamation-circle"></i> Error loading chart. Please refresh the page.</p>');
                 }
             }
 

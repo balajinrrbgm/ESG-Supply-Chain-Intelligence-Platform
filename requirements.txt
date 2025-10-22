@@ -25,6 +25,7 @@ plotly>=5.15.0
 # Data processing
 pyarrow>=12.0.0
 fastparquet>=2023.7.0
+db-dtypes>=1.0.0
 
 # LangChain for RAG
 langchain>=0.1.0
