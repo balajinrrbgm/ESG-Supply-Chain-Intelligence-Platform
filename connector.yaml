@@ -1,0 +1,260 @@
+# Fivetran Connector SDK Configuration
+# ESG Supply Chain Intelligence Platform Connector
+
+name: esg-supply-chain-connector
+version: 1.0.0
+description: Custom Fivetran connector for ESG supply chain data integration
+author: Your Name
+license: MIT
+
+# Connector specification
+connector:
+  # Entry point for the connector
+  module: connector
+  update_function: update
+  schema_function: schema
+  
+  # Python requirements
+  python_version: "3.9"
+  requirements_file: requirements.txt
+
+# Configuration schema - defines what users need to configure
+configuration:
+  # Supply Chain API Configuration
+  - name: supply_chain_api_key
+    label: Supply Chain API Key
+    description: API key for supply chain transparency data source
+    type: string
+    required: true
+    sensitive: true
+    
+  - name: supply_chain_api_url
+    label: Supply Chain API URL
+    description: Base URL for supply chain API (optional, uses default if not provided)
+    type: string
+    required: false
+    default: "https://api.supplychaintracker.com/v1"
+    
+  # ESG Ratings API Configuration
+  - name: esg_ratings_api_key
+    label: ESG Ratings API Key
+    description: API key for ESG ratings provider (e.g., MSCI, Sustainalytics)
+    type: string
+    required: true
+    sensitive: true
+    
+  - name: esg_ratings_api_url
+    label: ESG Ratings API URL
+    description: Base URL for ESG ratings API (optional)
+    type: string
+    required: false
+    default: "https://api.esgratingsprovider.com/v2"
+    
+  # Carbon Tracking API Configuration
+  - name: carbon_api_key
+    label: Carbon Tracking API Key
+    description: API key for carbon emissions tracking service
+    type: string
+    required: true
+    sensitive: true
+    
+  - name: carbon_api_url
+    label: Carbon Tracking API URL
+    description: Base URL for carbon tracking API (optional)
+    type: string
+    required: false
+    default: "https://api.carbontracker.com/v1"
+    
+  # Advanced Configuration
+  - name: sync_mode
+    label: Sync Mode
+    description: Data synchronization mode
+    type: select
+    required: false
+    default: incremental
+    options:
+      - value: incremental
+        label: Incremental (recommended)
+      - value: full
+        label: Full Refresh
+        
+  - name: rate_limit_calls
+    label: Rate Limit - Max Calls
+    description: Maximum API calls per minute
+    type: integer
+    required: false
+    default: 100
+    min: 10
+    max: 1000
+    
+  - name: data_retention_days
+    label: Data Retention Days
+    description: Number of days to retain historical data
+    type: integer
+    required: false
+    default: 365
+    min: 30
+    max: 3650
+
+# Destination configuration
+destination:
+  supported_types:
+    - bigquery
+    - cloud_storage
+    - cloud_sql
+  
+  # Recommended BigQuery configuration
+  bigquery:
+    dataset_name: esg_supply_chain_data
+    partition_by: extracted_at
+    clustering_fields:
+      - country
+      - industry_sector
+      - risk_level
+
+# Sync schedule options
+scheduling:
+  # Default sync frequency
+  default_frequency: 
+    hours: 6  # Sync every 6 hours
+  
+  # Minimum sync frequency
+  min_frequency:
+    hours: 1
+    
+  # Maximum sync frequency
+  max_frequency:
+    days: 7
+
+# Data quality and validation
+data_quality:
+  # Enable data validation
+  validation_enabled: true
+  
+  # Required fields validation
+  required_fields:
+    supply_chain_data:
+      - supplier_name
+      - esg_score
+    esg_ratings:
+      - company_name
+    carbon_emissions:
+      - company_id
+      
+  # Data type validation
+  type_checking: true
+  
+  # Null value handling
+  null_handling: warn  # Options: ignore, warn, error
+
+# Performance optimization
+performance:
+  # Batch size for data processing
+  batch_size: 1000
+  
+  # Connection timeout (seconds)
+  timeout: 30
+  
+  # Max retries for failed requests
+  max_retries: 3
+  
+  # Enable parallel processing
+  parallel_processing: true
+  
+  # Max concurrent API calls
+  max_concurrent_calls: 5
+
+# Monitoring and logging
+monitoring:
+  # Log level
+  log_level: INFO  # Options: DEBUG, INFO, WARNING, ERROR
+  
+  # Enable metrics collection
+  metrics_enabled: true
+  
+  # Metrics to track
+  metrics:
+    - records_synced
+    - sync_duration
+    - api_calls_count
+    - error_count
+    - data_quality_score
+    
+  # Alert thresholds
+  alerts:
+    - metric: error_rate
+      threshold: 5  # Percentage
+      action: notify
+    - metric: sync_duration
+      threshold: 3600  # Seconds
+      action: warn
+
+# Error handling
+error_handling:
+  # Retry strategy
+  retry_strategy: exponential_backoff
+  
+  # Initial retry delay (seconds)
+  initial_retry_delay: 1
+  
+  # Max retry delay (seconds)
+  max_retry_delay: 60
+  
+  # Circuit breaker configuration
+  circuit_breaker:
+    enabled: true
+    failure_threshold: 5
+    timeout: 60  # Seconds
+
+# Security
+security:
+  # Encryption in transit
+  tls_required: true
+  
+  # Minimum TLS version
+  min_tls_version: "1.2"
+  
+  # API key rotation reminder (days)
+  api_key_rotation_reminder: 90
+
+# Compliance
+compliance:
+  # GDPR compliance features
+  gdpr_compliant: true
+  
+  # Data anonymization options
+  anonymization:
+    enabled: false
+    fields: []
+    
+  # Audit logging
+  audit_logging: true
+  
+  # Data retention policy
+  data_retention_policy:
+    enabled: true
+    retention_period_days: 365
+
+# Testing and development
+testing:
+  # Enable test mode
+  test_mode_enabled: true
+  
+  # Sample data for testing
+  sample_data_enabled: true
+  
+  # Dry run option
+  dry_run_enabled: true
+
+# Documentation
+documentation:
+  readme: README.md
+  api_docs: docs/api_documentation.md
+  setup_guide: docs/deployment_guide.md
+  troubleshooting: docs/troubleshooting.md
+
+# Support
+support:
+  email: support@esg-intelligence.com
+  documentation_url: https://docs.esg-intelligence.com
+  issues_url: https://github.com/your-username/esg-supply-chain-intelligence/issues

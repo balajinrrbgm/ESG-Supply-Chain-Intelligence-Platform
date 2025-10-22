@@ -1,16 +1,20 @@
 # ESG Supply Chain Intelligence Platform
 
 > **AI Accelerate Hackathon - Fivetran Challenge Winner**  
-> A comprehensive AI-powered ESG compliance and supply chain monitoring solution using Fivetran Connector SDK, Google Cloud BigQuery, and Vertex AI.
+> A comprehensive AI-powered ESG compliance and supply chain monitoring solution using Fivetran Connector SDK, Google Cloud BigQuery, and Vertex AI.  
+> **💰 Optimized for GCP Free Tier - Deploy for $0-10/month!**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Google Cloud](https://img.shields.io/badge/Google%20Cloud-4285F4?logo=google-cloud&logoColor=white)](https://cloud.google.com/)
 [![Fivetran](https://img.shields.io/badge/Fivetran-FF6B35?logo=fivetran&logoColor=white)](https://www.fivetran.com/)
 [![Python](https://img.shields.io/badge/Python-3.9+-blue?logo=python&logoColor=white)](https://python.org)
+[![Cost](https://img.shields.io/badge/Monthly_Cost-$0--10-success?logo=google-cloud)](COST_OPTIMIZATION.md)
 
 ## 🎯 Project Overview
 
 The **ESG Supply Chain Intelligence Platform** revolutionizes how organizations monitor, analyze, and ensure compliance across their supply chains. By leveraging cutting-edge AI and cloud technologies, this platform provides real-time ESG (Environmental, Social, and Governance) insights, automated compliance monitoring, and predictive risk assessment.
+
+**🆕 NEW**: Cost-optimized for GCP Free Tier - perfect for trial accounts, hackathons, and demos!
 
 ### 🏆 Why This Project Wins
 
@@ -19,6 +23,7 @@ The **ESG Supply Chain Intelligence Platform** revolutionizes how organizations 
 - **⚡ Real-time Processing**: Fivetran enables automated, real-time data integration from multiple sources
 - **📊 Comprehensive Analytics**: Full-stack solution from data ingestion to actionable insights
 - **🔧 Production-Ready**: Complete deployment infrastructure with monitoring and alerting
+- **💰 Cost-Effective**: Optimized for GCP Free Tier - **90-100% cost reduction** ($0-10/month vs $100-270)
 
 ## 🏗️ Architecture Overview
 
